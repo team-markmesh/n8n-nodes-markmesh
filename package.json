@@ -1,0 +1,62 @@
+{
+  "name": "n8n-nodes-markmesh",
+  "version": "0.1.0",
+  "description": "Trademark search, monitoring and conflict research across 30+ registers, with provenance on every record.",
+  "keywords": [
+    "n8n-community-node-package",
+    "trademark",
+    "intellectual-property",
+    "legal",
+    "markmesh"
+  ],
+  "license": "MIT",
+  "homepage": "https://markmesh.com",
+  "author": {
+    "name": "MarkMesh",
+    "email": "support@markmesh.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/team-markmesh/n8n-nodes-markmesh.git"
+  },
+  "engines": {
+    "node": ">=20.15"
+  },
+  "main": "index.js",
+  "scripts": {
+    "build": "npx rimraf dist && tsc && gulp build:icons",
+    "dev": "tsc --watch",
+    "format": "prettier nodes credentials --write",
+    "lint": "eslint nodes credentials package.json",
+    "lintfix": "eslint nodes credentials package.json --fix",
+    "prepublishOnly": "npm run build && npm run lint"
+  },
+  "files": [
+    "dist"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/MarkMeshApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/MarkMesh/MarkMesh.node.js",
+      "dist/nodes/MarkMesh/MarkMeshTrigger.node.js"
+    ]
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.1",
+    "@typescript-eslint/parser": "^8.32.0",
+    "eslint": "^9.26.0",
+    "eslint-plugin-n8n-nodes-base": "^1.16.3",
+    "gulp": "^5.0.0",
+    "jsonc-eslint-parser": "^2.4.2",
+    "n8n-workflow": "*",
+    "prettier": "^3.5.3",
+    "rimraf": "^6.0.1",
+    "typescript": "^5.8.3"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}

@@ -1,0 +1,119 @@
+import type {
+	IDataObject,
+	IExecuteFunctions,
+	IHookFunctions,
+	ILoadOptionsFunctions,
+	IHttpRequestMethods,
+	IHttpRequestOptions,
+	IWebhookFunctions,
+} from 'n8n-workflow';
+import { NodeApiError } from 'n8n-workflow';
+
+type Ctx = IExecuteFunctions | IHookFunctions | ILoadOptionsFunctions | IWebhookFunctions;
+
+/** JSON:API media type. MarkMesh rejects a plain application/json body on write routes. */
+export const JSON_API = 'application/vnd.api+json';
+
+/**
+ * The customer-facing event vocabulary, mirrored from the API.
+ *
+ * Hard-coded rather than fetched: n8n renders this list while the user
+ * is building a workflow, and a dropdown that needs a live round-trip to
+ * populate is a dropdown that is empty when the network hiccups. The
+ * list changes about never; the API rejects anything outside it, so a
+ * drift here fails loudly at registration rather than silently.
+ */
+export const EVENT_TYPES = [
+	'filed',
+	'published',
+	'registered',
+	'renewed',
+	'abandoned',
+	'expired',
+	'opposition_filed',
+	'opposition_resolved',
+	'owner_changed',
+	'agent_changed',
+	'address_changed',
+	'deadline_created',
+	'deadline_missed',
+	'deadline_extended',
+	'office_action_received',
+	'renewal_reminder',
+	'renewal_overdue',
+] as const;
+
+export function eventTypeOptions() {
+	return EVENT_TYPES.map((value) => ({
+		name: value
+			.split('_')
+			.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+			.join(' '),
+		value,
+	}));
+}
+
+/** One authenticated request against the MarkMesh API. */
+export async function markMeshApiRequest(
+	this: Ctx,
+	method: IHttpRequestMethods,
+	endpoint: string,
+	body: IDataObject | undefined = undefined,
+	qs: IDataObject = {},
+): Promise<IDataObject> {
+	const credentials = await this.getCredentials('markMeshApi');
+	const baseUrl = (credentials.baseUrl as string).replace(/\/+$/, '');
+
+	const options: IHttpRequestOptions = {
+		method,
+		url: `${baseUrl}/api/v1${endpoint}`,
+		headers: {
+			Accept: JSON_API,
+		},
+		qs,
+		json: true,
+	};
+
+	if (body !== undefined) {
+		options.body = body;
+		(options.headers as IDataObject)['Content-Type'] = JSON_API;
+	}
+
+	try {
+		return (await this.helpers.httpRequestWithAuthentication.call(
+			this,
+			'markMeshApi',
+			options,
+		)) as IDataObject;
+	} catch (error) {
+		throw new NodeApiError(this.getNode(), error as never);
+	}
+}
+
+/**
+ * Flattens one JSON:API resource object into the flat shape n8n users
+ * expect to see in the data panel.
+ *
+ * Leaving raw JSON:API in place would make every downstream expression
+ * read `$json.data.attributes.status` — correct, and miserable to write
+ * in a visual editor.
+ */
+export function flattenResource(resource: IDataObject): IDataObject {
+	const attributes = (resource.attributes as IDataObject) ?? {};
+	return { id: resource.id, ...attributes };
+}
+
+/** Flattens a JSON:API collection or single-resource response. */
+export function flattenResponse(response: IDataObject): IDataObject[] {
+	const data = response.data;
+
+	if (Array.isArray(data)) {
+		return data.map((item) => flattenResource(item as IDataObject));
+	}
+
+	if (data && typeof data === 'object') {
+		return [flattenResource(data as IDataObject)];
+	}
+
+	return [];
+}
