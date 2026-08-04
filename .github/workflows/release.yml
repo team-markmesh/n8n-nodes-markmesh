@@ -91,8 +91,42 @@ jobs:
       - name: Publish to npm
         run: npm publish --access public
 
-      # The check n8n itself runs. A release that would fail
-      # verification fails the pipeline instead of sitting on npm
-      # looking fine.
-      - name: Verify provenance the way n8n will
-        run: npx --yes @n8n/scan-community-package n8n-nodes-markmesh
+      # The check n8n itself runs, with two corrections learned from the
+      # v0.3.0 release, where this step passed while printing failures.
+      #
+      # 1. PIN THE VERSION. Unpinned, the scanner resolves whatever npm
+      #    currently calls latest — and seconds after a publish that is
+      #    still the PREVIOUS release. The v0.3.0 run scanned 0.2.1 and
+      #    reported its already-fixed errors.
+      # 2. DO NOT TRUST THE EXIT CODE. `scan-community-package` exits 0
+      #    even when it reports "has failed security checks", so the
+      #    output has to be parsed. Without this the step can never fail
+      #    and is decorative.
+      #
+      # The retry covers registry propagation: the version can take a
+      # few seconds to be resolvable after publish.
+      - name: Verify the way n8n will
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          PKG="n8n-nodes-markmesh@${VERSION}"
+
+          for attempt in 1 2 3 4 5; do
+            OUT="$(npx --yes @n8n/scan-community-package "$PKG" 2>&1)" || true
+            echo "$OUT"
+
+            if echo "$OUT" | grep -q "has passed all security checks"; then
+              echo "$PKG is verification-ready."
+              exit 0
+            fi
+
+            if echo "$OUT" | grep -q "has failed"; then
+              echo "::error::$PKG failed the n8n community-package scan"
+              exit 1
+            fi
+
+            echo "Scan inconclusive (attempt $attempt) — retrying in 15s"
+            sleep 15
+          done
+
+          echo "::error::Could not get a verdict for $PKG after 5 attempts"
+          exit 1
