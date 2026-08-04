@@ -38,6 +38,12 @@ Subscribe to everything, or pick from: `filed`, `published`, `registered`, `rene
 > If your trigger never fires, this is almost always why — and it looks
 > exactly like a broken integration. Start a watch first, using the
 > **MarkMesh → Watch → Start** operation, or the Watches page in MarkMesh.
+>
+> To separate the two questions, use **MarkMesh → Webhook Endpoint →
+> Send Test Event**. It sends a delivery down the real path, so it
+> proves the URL, the TLS and your signature check without needing a
+> filing to change. If the test arrives and real events do not, the
+> receiver is fine and the missing piece is a watch.
 
 ### MarkMesh
 
@@ -47,6 +53,7 @@ Subscribe to everything, or pick from: `filed`, `published`, `registered`, `rene
 | **Trademark** | Get, Get Many |
 | **Filing** | Get, Get Many |
 | **Watch** | Start, Get Many, Delete |
+| **Webhook Endpoint** | Send Test Event, Get Many |
 
 Search results include a `_meta` object with the per-office outcome — which offices answered, which failed, which timed out. **Check it.** A workflow that cannot see that half the offices timed out will treat a partial result set as a complete one.
 

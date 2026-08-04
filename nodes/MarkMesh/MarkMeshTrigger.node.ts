@@ -263,6 +263,32 @@ export class MarkMeshTrigger implements INodeType {
 
 		const data = (body.data as IDataObject) ?? {};
 
+		// A test fire carries no filing, so it is not forced into the
+		// filing shape. Emitting `filing: undefined, trademark:
+		// undefined, provenance: undefined` would invite a workflow to
+		// read those keys and treat the nils as real, which is the same
+		// mistake the API avoids by omitting them rather than nulling
+		// them. `test` is passed through so a branch can route on it
+		// without string-matching the type.
+		if (body.test === true) {
+			return {
+				workflowData: [
+					this.helpers.returnJsonArray([
+						{
+							id: body.id,
+							type: body.type,
+							test: true,
+							occurred_at: body.occurred_at,
+							api_version: body.api_version,
+							message: data.message,
+							endpoint: data.endpoint,
+							delivery_id: headers['markmesh-delivery-id'],
+						},
+					]),
+				],
+			};
+		}
+
 		// Flattened so a user can write `$json.filing.status` rather than
 		// digging through the envelope, but `provenance` is kept intact —
 		// which office said this, when it was reconciled, and the citation

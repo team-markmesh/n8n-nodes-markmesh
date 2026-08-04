@@ -40,6 +40,7 @@ export class MarkMesh implements INodeType {
 					{ name: 'Search', value: 'search' },
 					{ name: 'Trademark', value: 'trademark' },
 					{ name: 'Watch', value: 'watch' },
+					{ name: 'Webhook Endpoint', value: 'endpoint' },
 				],
 				default: 'search',
 			},
@@ -204,6 +205,49 @@ export class MarkMesh implements INodeType {
 				displayOptions: { show: { resource: ['watch'], operation: ['delete'] } },
 			},
 
+			// -- Webhook endpoint --------------------------------------
+			{
+				displayName: 'Operation',
+				name: 'operation',
+				type: 'options',
+				noDataExpression: true,
+				displayOptions: { show: { resource: ['endpoint'] } },
+				options: [
+					{
+						name: 'Get Many',
+						value: 'getAll',
+						description: 'List your organisation’s webhook endpoints and their health',
+						action: 'Get many webhook endpoints',
+					},
+					{
+						name: 'Send Test Event',
+						value: 'testFire',
+						description:
+							'Send a synthetic webhook.test delivery to an endpoint to prove it is reachable',
+						action: 'Send a test event to a webhook endpoint',
+					},
+				],
+				default: 'testFire',
+			},
+			{
+				displayName:
+					'A test event proves the URL, the TLS and your signature check end to end, without waiting for a watched filing to change. It carries no filing: the type is webhook.test, so a workflow branching on the filing.* events will not match it.',
+				name: 'testFireNotice',
+				type: 'notice',
+				default: '',
+				displayOptions: { show: { resource: ['endpoint'], operation: ['testFire'] } },
+			},
+			{
+				displayName: 'Endpoint ID',
+				name: 'endpointId',
+				type: 'string',
+				required: true,
+				default: '',
+				description:
+					'The endpoint to test. Use Get Many to find it, or read it from the MarkMesh webhooks page.',
+				displayOptions: { show: { resource: ['endpoint'], operation: ['testFire'] } },
+			},
+
 			// -- Shared list controls ----------------------------------
 			{
 				displayName: 'Return All',
@@ -212,7 +256,7 @@ export class MarkMesh implements INodeType {
 				default: false,
 				description: 'Whether to return all results or only up to a given limit',
 				displayOptions: {
-					show: { resource: ['trademark', 'filing', 'watch'], operation: ['getAll'] },
+					show: { resource: ['trademark', 'filing', 'watch', 'endpoint'], operation: ['getAll'] },
 				},
 			},
 			{
@@ -226,7 +270,7 @@ export class MarkMesh implements INodeType {
 				description: 'Max number of results to return',
 				displayOptions: {
 					show: {
-						resource: ['trademark', 'filing', 'watch'],
+						resource: ['trademark', 'filing', 'watch', 'endpoint'],
 						operation: ['getAll'],
 						returnAll: [false],
 					},
@@ -342,6 +386,38 @@ async function run(
 			const id = this.getNodeParameter('watchId', i) as string;
 			await markMeshApiRequest.call(this, 'DELETE', `/filing-watches/${id}`);
 			return [{ success: true, id }];
+		}
+	}
+
+	if (resource === 'endpoint') {
+		if (operation === 'getAll') {
+			return await getAll.call(this, '/webhook-endpoints', i);
+		}
+
+		if (operation === 'testFire') {
+			const id = this.getNodeParameter('endpointId', i) as string;
+
+			const response = await markMeshApiRequest.call(
+				this,
+				'PATCH',
+				`/webhook-endpoints/${id}/test-fire`,
+				// `id` is required in the body as well as the path — the
+				// JSON:API convention MarkMesh follows for every update
+				// route. `attributes` is empty because the action takes
+				// nothing; it is the request that matters, not its content.
+				{ data: { type: 'webhook_endpoint', id, attributes: {} } },
+			);
+
+			// The delivery id rides in top-level `meta`, not in the
+			// resource — so it is lifted out here or it is lost.
+			// Without it the user cannot tell which row in the delivery
+			// ledger was their own test.
+			const deliveryId = (response.meta as IDataObject)?.delivery_id ?? null;
+
+			return flattenResponse(response).map((endpoint) => ({
+				...endpoint,
+				delivery_id: deliveryId,
+			}));
 		}
 	}
 
