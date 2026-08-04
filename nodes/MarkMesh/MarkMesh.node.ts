@@ -1,11 +1,12 @@
 import type {
 	IDataObject,
+	JsonObject,
 	IExecuteFunctions,
 	INodeExecutionData,
 	INodeType,
 	INodeTypeDescription,
 } from 'n8n-workflow';
-import { NodeOperationError } from 'n8n-workflow';
+import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
 import { flattenResponse, markMeshApiRequest } from './GenericFunctions';
 
@@ -13,16 +14,22 @@ export class MarkMesh implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'MarkMesh',
 		name: 'markMesh',
-		icon: 'file:markmesh.svg',
+		// Themed pair: a single asset is legible on only one of n8n's
+		// two canvas backgrounds.
+		icon: { light: 'file:markmesh.svg', dark: 'file:markmesh.dark.svg' },
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
 		description: 'Search trademark registers and manage a trademark portfolio',
+		// Exposed to AI agents as a tool. Trademark lookup is exactly
+		// the kind of grounded, citable retrieval an agent should be
+		// doing rather than recalling from training data.
+		usableAsTool: true,
 		defaults: {
 			name: 'MarkMesh',
 		},
-		inputs: ['main'],
-		outputs: ['main'],
+		inputs: [NodeConnectionTypes.Main],
+		outputs: [NodeConnectionTypes.Main],
 		credentials: [
 			{
 				name: 'markMeshApi',
@@ -306,7 +313,11 @@ export class MarkMesh implements INodeType {
 					continue;
 				}
 
-				throw error;
+				// Wrapped rather than re-thrown raw: n8n renders a
+				// NodeApiError with the node, the request and the response,
+				// which is what makes a failing step debuggable from the
+				// canvas instead of a bare stack trace.
+				throw new NodeApiError(this.getNode(), error as JsonObject);
 			}
 		}
 

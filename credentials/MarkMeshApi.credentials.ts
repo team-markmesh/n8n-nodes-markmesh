@@ -2,6 +2,7 @@ import type {
 	IAuthenticateGeneric,
 	ICredentialTestRequest,
 	ICredentialType,
+	Icon,
 	INodeProperties,
 } from 'n8n-workflow';
 
@@ -9,6 +10,11 @@ export class MarkMeshApi implements ICredentialType {
 	name = 'markMeshApi';
 
 	displayName = 'MarkMesh API';
+
+	// Themed pair rather than a bare filename: n8n renders credentials
+	// on both light and dark backgrounds, and a single asset is legible
+	// on only one of them.
+	icon: Icon = { light: 'file:markmesh.svg', dark: 'file:markmesh.dark.svg' };
 
 	documentationUrl = 'https://markmesh.com/agents';
 

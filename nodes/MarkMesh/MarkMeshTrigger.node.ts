@@ -7,7 +7,7 @@ import type {
 	IWebhookFunctions,
 	IWebhookResponseData,
 } from 'n8n-workflow';
-import { NodeOperationError } from 'n8n-workflow';
+import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
 import { eventTypeOptions, markMeshApiRequest } from './GenericFunctions';
 
@@ -18,16 +18,24 @@ export class MarkMeshTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'MarkMesh Trigger',
 		name: 'markMeshTrigger',
-		icon: 'file:markmesh.svg',
+		// Themed pair: see the note in MarkMesh.node.ts.
+		icon: { light: 'file:markmesh.svg', dark: 'file:markmesh.dark.svg' },
 		group: ['trigger'],
 		version: 1,
 		subtitle: '=Trademark events',
 		description: 'Starts the workflow when a watched trademark filing changes',
+		// The verification lint requires this on every node class, and
+		// the type admits only `true` or absent — there is no way to say
+		// "no". `true` is therefore what the rule itself advises ("when
+		// in doubt, set it to true"); it has no effect here, because a
+		// trigger is started by an inbound delivery rather than invoked
+		// by an agent.
+		usableAsTool: true,
 		defaults: {
 			name: 'MarkMesh Trigger',
 		},
 		inputs: [],
-		outputs: ['main'],
+		outputs: [NodeConnectionTypes.Main],
 		credentials: [
 			{
 				name: 'markMeshApi',
@@ -208,6 +216,16 @@ export class MarkMeshTrigger implements INodeType {
 					// Already gone, or the key lost access. Either way the
 					// local state must be cleared, or the next activation
 					// would try to reuse an id that no longer resolves.
+					//
+					// Logged rather than swallowed: a delete that keeps
+					// failing leaves live endpoints in MarkMesh for every
+					// deactivation, and silence is how that accumulates
+					// unnoticed until the org is full of dead endpoints.
+					this.logger.warn(
+						`MarkMesh Trigger: could not delete webhook endpoint ${webhookData.webhookId}: ${
+							(error as Error).message
+						}`,
+					);
 					return false;
 				} finally {
 					delete webhookData.webhookId;

@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-markmesh",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Trademark search, monitoring and conflict research across 30+ registers, with provenance on every record.",
   "keywords": [
     "n8n-community-node-package",
@@ -54,6 +54,7 @@
     ]
   },
   "devDependencies": {
+    "@n8n/eslint-plugin-community-nodes": "^0.28.0",
     "@types/node": "^22.20.1",
     "@typescript-eslint/parser": "^8.32.0",
     "eslint": "^9.26.0",
