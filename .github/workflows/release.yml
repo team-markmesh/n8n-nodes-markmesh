@@ -10,17 +10,21 @@ name: Release
 # outright, whatever else is right about it — which is how v0.2.0
 # failed.
 #
-# Provenance is a signed, verifiable link between the tarball on npm
-# and the exact commit and workflow that produced it. It cannot be
-# forged from a local machine, which is the whole point, so there is no
-# local fallback to add here.
+# Auth is npm **trusted publishing** (OIDC): npm trusts this exact
+# repository and this exact workflow filename, and mints a short-lived
+# credential per run. There is no NPM_TOKEN and there must not be one —
+# a long-lived token in repo secrets is the thing this replaces.
+#
+# Provenance is automatic under trusted publishing; the `--provenance`
+# flag is not needed and is deliberately absent, so nothing implies it
+# is what produces the attestation.
 on:
   push:
     tags:
       - 'v*'
-  # Manual re-run, for the case where a tag is already pushed and the
-  # publish failed for an environmental reason (expired token, npm
-  # outage) rather than a code one.
+  # Manual re-run, for when a tag is already pushed and the publish
+  # failed for an environmental reason (npm outage) rather than a code
+  # one.
   workflow_dispatch:
 
 jobs:
@@ -28,9 +32,9 @@ jobs:
     runs-on: ubuntu-latest
 
     permissions:
-      # Required for provenance: the job mints an OIDC identity token
-      # that npm verifies. Without it `--provenance` fails at publish
-      # time rather than producing an unsigned package.
+      # The whole mechanism. Without it the job cannot mint the OIDC
+      # token npm exchanges for publish rights, and the publish fails
+      # with an auth error rather than a missing-flag one.
       id-token: write
       contents: read
 
@@ -39,18 +43,28 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
+          # Trusted publishing requires Node >= 22.14.0. Pinned to the
+          # 22.x line rather than 'latest' so a Node major bump is a
+          # deliberate edit.
           node-version: '22'
-          # Makes NODE_AUTH_TOKEN reach npm. Without registry-url the
-          # token is silently ignored and the publish 401s.
           registry-url: 'https://registry.npmjs.org'
           cache: 'npm'
+
+      # Node 22 bundles npm 10.x, which predates trusted publishing and
+      # fails with an opaque auth error rather than saying so. The
+      # requirement is npm >= 11.5.1, so upgrade explicitly and print
+      # the version — when this breaks in a year, the log says why.
+      - name: Upgrade npm for trusted publishing
+        run: |
+          npm install -g npm@latest
+          npm --version
 
       - name: Install
         run: npm ci
 
-      # `prepublishOnly` already runs build + lint, but running them as
-      # their own steps means a failure names which one broke instead of
-      # surfacing as an opaque publish error.
+      # `prepublishOnly` already runs build + lint, but as separate
+      # steps a failure names which one broke instead of surfacing as an
+      # opaque publish error.
       - name: Lint
         run: npm run lint
 
@@ -70,13 +84,15 @@ jobs:
           fi
           echo "Publishing $PKG"
 
-      - name: Publish to npm with provenance
-        run: npm publish --provenance --access public
-        env:
-          # An npm *automation* token. Granular tokens work too, but the
-          # token must be automation-class: a normal token still demands
-          # a 2FA one-time code, which no CI run can answer.
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # No NODE_AUTH_TOKEN. Trusted publishing supplies the credential
+      # via OIDC; setting a token here would quietly take precedence and
+      # publish WITHOUT provenance, which is the exact failure this
+      # workflow exists to prevent.
+      - name: Publish to npm
+        run: npm publish --access public
 
-      - name: Verify provenance is what n8n will check
+      # The check n8n itself runs. A release that would fail
+      # verification fails the pipeline instead of sitting on npm
+      # looking fine.
+      - name: Verify provenance the way n8n will
         run: npx --yes @n8n/scan-community-package n8n-nodes-markmesh
