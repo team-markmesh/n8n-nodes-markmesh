@@ -1,0 +1,82 @@
+name: Release
+
+# Publishing happens HERE and nowhere else.
+#
+# n8n requires every community node submitted for verification to be
+# published from a GitHub action carrying an npm provenance statement:
+# "From May 1st 2026 you must publish ALL community nodes using a
+# GitHub action and include a provenance statement". A package
+# published from a laptop fails `npx @n8n/scan-community-package`
+# outright, whatever else is right about it — which is how v0.2.0
+# failed.
+#
+# Provenance is a signed, verifiable link between the tarball on npm
+# and the exact commit and workflow that produced it. It cannot be
+# forged from a local machine, which is the whole point, so there is no
+# local fallback to add here.
+on:
+  push:
+    tags:
+      - 'v*'
+  # Manual re-run, for the case where a tag is already pushed and the
+  # publish failed for an environmental reason (expired token, npm
+  # outage) rather than a code one.
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    permissions:
+      # Required for provenance: the job mints an OIDC identity token
+      # that npm verifies. Without it `--provenance` fails at publish
+      # time rather than producing an unsigned package.
+      id-token: write
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          # Makes NODE_AUTH_TOKEN reach npm. Without registry-url the
+          # token is silently ignored and the publish 401s.
+          registry-url: 'https://registry.npmjs.org'
+          cache: 'npm'
+
+      - name: Install
+        run: npm ci
+
+      # `prepublishOnly` already runs build + lint, but running them as
+      # their own steps means a failure names which one broke instead of
+      # surfacing as an opaque publish error.
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Verify the tag matches package.json
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "$PKG" ]; then
+            echo "Tag v$TAG does not match package.json $PKG" >&2
+            exit 1
+          fi
+          echo "Publishing $PKG"
+
+      - name: Publish to npm with provenance
+        run: npm publish --provenance --access public
+        env:
+          # An npm *automation* token. Granular tokens work too, but the
+          # token must be automation-class: a normal token still demands
+          # a 2FA one-time code, which no CI run can answer.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Verify provenance is what n8n will check
+        run: npx --yes @n8n/scan-community-package n8n-nodes-markmesh
