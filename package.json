@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-markmesh",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "n8n community node for MarkMesh: search trademark registers, read your portfolio and watches, and start a workflow when a watched filing changes.",
   "keywords": [
     "n8n-community-node-package",
@@ -54,7 +54,7 @@
     ]
   },
   "devDependencies": {
-    "@n8n/eslint-plugin-community-nodes": "^0.28.0",
+    "@n8n/eslint-plugin-community-nodes": "^1.6.1",
     "@types/node": "^22.20.1",
     "@typescript-eslint/parser": "^8.32.0",
     "eslint": "^9.26.0",

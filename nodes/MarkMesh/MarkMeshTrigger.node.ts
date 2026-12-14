@@ -24,13 +24,9 @@ export class MarkMeshTrigger implements INodeType {
 		version: 1,
 		subtitle: '=Trademark events',
 		description: 'Starts the workflow when a watched trademark filing changes',
-		// The verification lint requires this on every node class, and
-		// the type admits only `true` or absent — there is no way to say
-		// "no". `true` is therefore what the rule itself advises ("when
-		// in doubt, set it to true"); it has no effect here, because a
-		// trigger is started by an inbound delivery rather than invoked
-		// by an agent.
-		usableAsTool: true,
+		// No `usableAsTool`: n8n's community-package scan now refuses it on
+		// trigger nodes ("Trigger nodes cannot be invoked as AI tools"),
+		// where its earlier lint asked for it on every node class.
 		defaults: {
 			name: 'MarkMesh Trigger',
 		},

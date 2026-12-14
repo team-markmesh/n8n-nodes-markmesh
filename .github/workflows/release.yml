@@ -110,6 +110,18 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           PKG="n8n-nodes-markmesh@${VERSION}"
 
+          # npm answers "may take a few minutes to become available" after a
+          # publish. Scanning before the version and its provenance are served
+          # fails the provenance check outright (v0.3.1), so wait for both.
+          for wait in $(seq 1 40); do
+            if npm view "$PKG" dist.attestations.url >/dev/null 2>&1 && \
+               [ -n "$(npm view "$PKG" dist.attestations.url 2>/dev/null)" ]; then
+              break
+            fi
+            echo "Waiting for npm to serve $PKG with its provenance ($wait/40)"
+            sleep 15
+          done
+
           for attempt in 1 2 3 4 5; do
             OUT="$(npx --yes @n8n/scan-community-package "$PKG" 2>&1)" || true
             echo "$OUT"
