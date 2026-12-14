@@ -118,7 +118,7 @@ export class MarkMesh implements INodeType {
 					{
 						name: 'Get Many',
 						value: 'getAll',
-						description: 'List records in your organisation',
+						description: 'List records in your workspace',
 						action: 'Get many records',
 					},
 				],
@@ -150,7 +150,7 @@ export class MarkMesh implements INodeType {
 					{
 						name: 'Get Many',
 						value: 'getAll',
-						description: 'List the watches your organisation has started',
+						description: 'List the watches your workspace has started',
 						action: 'Get many watches',
 					},
 					{
@@ -198,7 +198,7 @@ export class MarkMesh implements INodeType {
 				type: 'string',
 				required: true,
 				default: '',
-				description: 'Must be a member of your organisation',
+				description: 'Must be a member of your workspace',
 				displayOptions: {
 					show: { resource: ['watch'], operation: ['create'], recipientMode: ['specific_user'] },
 				},
@@ -223,7 +223,7 @@ export class MarkMesh implements INodeType {
 					{
 						name: 'Get Many',
 						value: 'getAll',
-						description: 'List your organisation’s webhook endpoints and their health',
+						description: 'List your workspace’s webhook endpoints and their health',
 						action: 'Get many webhook endpoints',
 					},
 					{

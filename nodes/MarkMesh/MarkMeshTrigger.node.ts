@@ -53,7 +53,7 @@ export class MarkMeshTrigger implements INodeType {
 		properties: [
 			{
 				displayName:
-					'MarkMesh only sends events for filings your organisation is <b>watching</b>. If this trigger never fires, check that a watch exists for the filing — start one with the MarkMesh node\'s "Start Watch" operation, or from the Watches page.',
+					'MarkMesh only sends events for filings your workspace is <b>watching</b>. If this trigger never fires, check that a watch exists for the filing — start one with the MarkMesh node\'s "Start Watch" operation, or from the Watches page.',
 				name: 'watchNotice',
 				type: 'notice',
 				default: '',
@@ -72,7 +72,7 @@ export class MarkMeshTrigger implements INodeType {
 				name: 'description',
 				type: 'string',
 				default: '',
-				placeholder: 'n8n — renewal alerts',
+				placeholder: 'n8n: renewal alerts',
 				description:
 					'Shown against this endpoint in the MarkMesh delivery ledger, so a failing integration is identifiable',
 			},
