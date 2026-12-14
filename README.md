@@ -25,7 +25,7 @@ Every record carries **provenance**: which office it came from, when it was last
 
 Starts a workflow when a watched trademark filing changes.
 
-Activating the workflow registers a webhook endpoint on your MarkMesh organisation; deactivating it removes the endpoint again, so nothing is left behind.
+Activating the workflow registers a webhook endpoint on your MarkMesh workspace; deactivating it removes the endpoint again, so nothing is left behind.
 
 Every delivery is verified before the workflow runs — HMAC-SHA256 over the raw request body, constant-time comparison, and a five-minute timestamp window so a captured request cannot be replayed later. **A delivery that fails verification is rejected with a 401 and does not start your workflow.**
 
@@ -33,7 +33,7 @@ Subscribe to everything, or pick from: `filed`, `published`, `registered`, `rene
 
 > ### ⚠️ Read this before you test the trigger
 >
-> **MarkMesh only sends events for filings your organisation is watching.**
+> **MarkMesh only sends events for filings your workspace is watching.**
 >
 > If your trigger never fires, this is almost always why — and it looks
 > exactly like a broken integration. Start a watch first, using the
@@ -80,10 +80,10 @@ Bake it into your image or mount it into `~/.n8n/nodes` — see n8n's [manual in
 
 ## Credentials
 
-1. In MarkMesh, open **Developers** and create an API key.
+1. In MarkMesh, open **API › Keys** and create an API key.
 2. In n8n, add a **MarkMesh API** credential and paste the key.
 
-The key decides which workspace the connection reaches. There is no organisation ID to look up and no environment to select.
+The key decides which workspace the connection reaches. There is no workspace ID to look up and no environment to select.
 
 - `mm_live_*` keys act on your live workspace
 - `mm_test_*` keys act on your sandbox
@@ -162,8 +162,8 @@ Issues and pull requests welcome — [GitHub issues](https://github.com/team-mar
 
 ## Resources
 
-- [MarkMesh](https://markmesh.com) — and the [API for agents and integrations](https://markmesh.com/agents)
-- [Coverage by office](https://markmesh.com/data) — what MarkMesh holds, per register
+- [MarkMesh](https://markmesh.com) — and the [API docs](https://markmesh.com/api/docs)
+- [Coverage by office](https://markmesh.com/coverage) — what MarkMesh holds, per register
 - [n8n community nodes documentation](https://docs.n8n.io/integrations/community-nodes/)
 - [Creating nodes for n8n](https://docs.n8n.io/integrations/creating-nodes/)
 

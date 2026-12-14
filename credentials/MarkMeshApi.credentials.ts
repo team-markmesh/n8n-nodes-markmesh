@@ -16,7 +16,7 @@ export class MarkMeshApi implements ICredentialType {
 	// on only one of them.
 	icon: Icon = { light: 'file:markmesh.svg', dark: 'file:markmesh.dark.svg' };
 
-	documentationUrl = 'https://markmesh.com/agents';
+	documentationUrl = 'https://markmesh.com/api/docs';
 
 	properties: INodeProperties[] = [
 		{
@@ -27,7 +27,7 @@ export class MarkMeshApi implements ICredentialType {
 			default: '',
 			required: true,
 			description:
-				'Create one under Developers in MarkMesh. Keys starting mm_live_ act on your live workspace; mm_test_ keys act on your sandbox. The key decides which workspace this connection reaches — there is nothing else to configure.',
+				'Create one under API › Keys in MarkMesh. Keys starting mm_live_ act on your live workspace; mm_test_ keys act on your sandbox. The key decides which workspace this connection reaches — there is nothing else to configure.',
 		},
 		{
 			displayName: 'Base URL',

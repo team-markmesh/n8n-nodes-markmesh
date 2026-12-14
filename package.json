@@ -1,7 +1,7 @@
 {
   "name": "n8n-nodes-markmesh",
-  "version": "0.3.0",
-  "description": "Trademark search, monitoring and conflict research across 30+ registers, with provenance on every record.",
+  "version": "0.3.1",
+  "description": "n8n community node for MarkMesh: search trademark registers, read your portfolio and watches, and start a workflow when a watched filing changes.",
   "keywords": [
     "n8n-community-node-package",
     "n8n",
