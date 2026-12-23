@@ -456,9 +456,7 @@ export class MarkMesh implements INodeType {
 			try {
 				const results = await run.call(this, resource, operation, i);
 
-				returnData.push(
-					...results.map((json) => ({ json, pairedItem: { item: i } })),
-				);
+				returnData.push(...results.map((json) => ({ json, pairedItem: { item: i } })));
 			} catch (error) {
 				// One bad input item should not discard the work already
 				// done for the others — that is what "continue on fail"
@@ -529,9 +527,15 @@ async function run(
 			// One item with the list and what the office reports at all
 			// (`covers`): entries alone would let a workflow read "no
 			// opposition" out of an office that publishes none.
-			const response = await markMeshApiRequest.call(this, 'GET', `${path}/${id}/history`, undefined, {
-				limit: 500,
-			});
+			const response = await markMeshApiRequest.call(
+				this,
+				'GET',
+				`${path}/${id}/history`,
+				undefined,
+				{
+					limit: 500,
+				},
+			);
 			return [{ filing_id: id, ...response }];
 		}
 
