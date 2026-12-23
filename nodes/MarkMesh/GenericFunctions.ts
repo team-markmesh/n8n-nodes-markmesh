@@ -30,25 +30,25 @@ export const EVENT_TYPES = [
 	'renewed',
 	'abandoned',
 	'expired',
-	'opposition_filed',
-	'opposition_resolved',
 	'owner_changed',
-	'agent_changed',
-	'address_changed',
-	'deadline_created',
-	'deadline_missed',
-	'deadline_extended',
-	'office_action_received',
 	'renewal_reminder',
 	'renewal_overdue',
+	'name_watch.match',
 ] as const;
+
+/** Labels that do not follow from the value. */
+const EVENT_LABELS: Record<string, string> = {
+	'name_watch.match': 'New Mark Like a Watched Name',
+};
 
 export function eventTypeOptions() {
 	return EVENT_TYPES.map((value) => ({
-		name: value
-			.split('_')
-			.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-			.join(' '),
+		name:
+			EVENT_LABELS[value] ??
+			value
+				.split('_')
+				.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+				.join(' '),
 		value,
 	}));
 }

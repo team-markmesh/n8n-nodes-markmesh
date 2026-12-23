@@ -23,7 +23,8 @@ export class MarkMeshTrigger implements INodeType {
 		group: ['trigger'],
 		version: 1,
 		subtitle: '=Trademark events',
-		description: 'Starts the workflow when a watched trademark filing changes',
+		description:
+			'Starts the workflow when a watched trademark filing changes, or a watched name finds a new mark like it',
 		// No `usableAsTool`: n8n's community-package scan now refuses it on
 		// trigger nodes ("Trigger nodes cannot be invoked as AI tools"),
 		// where its earlier lint asked for it on every node class.
@@ -49,7 +50,7 @@ export class MarkMeshTrigger implements INodeType {
 		properties: [
 			{
 				displayName:
-					'MarkMesh only sends events for filings your workspace is <b>watching</b>. If this trigger never fires, check that a watch exists for the filing — start one with the MarkMesh node\'s "Start Watch" operation, or from the Watches page.',
+					'MarkMesh only sends events for what your workspace is <b>watching</b>. If this trigger never fires, check that a watch exists. Start one with the MarkMesh node (Watch or Name Watch), or on the Watches page.',
 				name: 'watchNotice',
 				type: 'notice',
 				default: '',
@@ -61,7 +62,7 @@ export class MarkMeshTrigger implements INodeType {
 				options: eventTypeOptions(),
 				default: [],
 				description:
-					'Which events start the workflow. Leave empty to receive every event type.',
+					'Which events start the workflow. Leave empty to receive every event type: changes of watched filings, and new marks like a watched name.',
 			},
 			{
 				displayName: 'Description',
@@ -296,6 +297,27 @@ export class MarkMeshTrigger implements INodeType {
 							api_version: body.api_version,
 							message: data.message,
 							endpoint: data.endpoint,
+							delivery_id: headers['markmesh-delivery-id'],
+						},
+					]),
+				],
+			};
+		}
+
+		// New marks like a watched name: a watch and a list, no filing. Not
+		// forced into the filing shape, for the reason given above.
+		if (body.type === 'name_watch.match') {
+			return {
+				workflowData: [
+					this.helpers.returnJsonArray([
+						{
+							id: body.id,
+							type: body.type,
+							occurred_at: body.occurred_at,
+							api_version: body.api_version,
+							name_watch: data.name_watch,
+							count: data.count,
+							matches: data.matches,
 							delivery_id: headers['markmesh-delivery-id'],
 						},
 					]),

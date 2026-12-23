@@ -40,9 +40,9 @@ npm install n8n-nodes-markmesh
 
 ## What it does
 
-Search trademark registers and start a workflow the moment a mark you're
-watching changes: registered, opposed, abandoned, renewed, or a deadline that
-just moved.
+Search trademark registers by name and by sound, and start a workflow the
+moment a mark you're watching changes (published, registered, renewed,
+abandoned, a new owner) or somebody files a new mark like a name you watch.
 
 Every record carries **provenance**: which office it came from, when it was
 last reconciled, and a citation URL where the office publishes one. That's
@@ -52,18 +52,21 @@ What you can build:
 
 - **Renewal watch.** A filing hits `renewal_reminder`, n8n opens a task in
   your practice-management tool and posts to the team channel.
-- **Opposition alert.** `opposition_filed` on a client's mark pages the
-  responsible attorney straight away, with the office citation attached.
+- **New marks like yours.** Somebody files a mark that looks or sounds like
+  your client's: `name_watch.match` puts it in front of the responsible
+  attorney, with a link to the office's record.
 - **Clearance triage.** A product name arrives from a form, n8n searches it
   across your chosen registers and routes anything with a hit to a human.
 - **Portfolio sync.** Mirror filings and their status into your own database
   or a spreadsheet on a schedule.
 
 > [!IMPORTANT]
-> **MarkMesh only sends events for filings your workspace is watching.**
+> **MarkMesh only sends events for what your workspace is watching.**
 > If your trigger never fires, this is almost always why, and it looks
 > exactly like a broken integration. Start a watch first with
-> **MarkMesh → Watch → Start**, or on the Watches page in MarkMesh.
+> **MarkMesh → Watch → Start** (a filing) or **MarkMesh → Name Watch → Start**
+> (new marks like a name), or on the Watches page in MarkMesh. Watches need
+> the Professional plan.
 >
 > To tell the two apart, use **MarkMesh → Webhook Endpoint → Send Test
 > Event**. It sends a delivery down the real path, so it proves the URL, the
@@ -71,11 +74,11 @@ What you can build:
 > test arrives and real events don't, the receiver is fine and the missing
 > piece is a watch.
 
-## Example: alert on an opposition
+## Example: tell the team when a mark is registered
 
 ```
-MarkMesh Trigger (events: opposition_filed)
-  → Slack: "Opposition filed against {{ $json.trademark.name }}
+MarkMesh Trigger (events: registered)
+  → Slack: "{{ $json.filing.mark_text }} is registered
             at {{ $json.provenance.office }}:
             {{ $json.provenance.citation.url }}"
 ```
@@ -85,11 +88,11 @@ The trigger emits:
 ```json
 {
   "id": "evt_…",
-  "type": "filing.opposition_filed",
-  "occurred_at": "2026-08-04T09:12:00.000000Z",
-  "api_version": "2026-08-04",
-  "event":      { "id": "…", "type": "opposition_filed", "description": "…" },
-  "filing":     { "id": "…", "application_number": "…", "status": "…", "office": "…" },
+  "type": "filing.registered",
+  "occurred_at": "2026-12-08T09:12:00.000000Z",
+  "api_version": "…",
+  "event":      { "id": "…", "type": "registered", "description": "…" },
+  "filing":     { "id": "…", "mark_text": "…", "application_number": "…", "status": "…", "office": "…" },
   "trademark":  { "id": "…", "name": "…" },
   "provenance": { "office": "…", "jurisdiction": "…", "served_from": "…",
                   "fetched_at": "…", "citation": { "url": "…", "kind": "…" } },
@@ -104,6 +107,32 @@ Mind `provenance.citation.kind`:
 | `office_record` | The URL resolves to **this** record. Safe to cite as the source. |
 | `office_portal` | The office publishes no per-record page, so the link is its search. Don't present it as a citation of one mark. |
 | `unavailable` | No public URL exists for that office. |
+
+`trademark` is `null` for somebody else's mark that you only watch, so take the
+name from `filing.mark_text`.
+
+For new marks like a watched name the event is `name_watch.match`, one a day at
+most for each watch, and carries no filing:
+
+```json
+{
+  "id": "evt_…",
+  "type": "name_watch.match",
+  "occurred_at": "…",
+  "api_version": "…",
+  "name_watch": { "id": "…", "name": "NORDLICHT", "offices": ["EU"], "nice_classes": [30] },
+  "count": 2,
+  "matches": [
+    { "mark_text": "…", "match": "sounds_alike", "contains_name": false, "office": "EUIPO",
+      "application_number": "…", "status": "…", "nice_classes": [30], "owner_name": "…" }
+  ],
+  "delivery_id": "…"
+}
+```
+
+`matches` holds the closest ones, `count` says how many there were; the rest are
+in **MarkMesh → Name Watch → Get New Marks**. Branch on `type` when a trigger
+receives both.
 
 Enable **Raw Payload** in the trigger's options if you'd rather handle the
 envelope yourself.
@@ -132,7 +161,8 @@ the trigger. The action node works with either.
 
 #### MarkMesh Trigger
 
-Starts a workflow when a watched trademark filing changes.
+Starts a workflow when a watched trademark filing changes, or when a watched
+name finds a new mark like it.
 
 Activating the workflow registers a webhook endpoint on your MarkMesh
 workspace. Deactivating it removes the endpoint again, so nothing is left
@@ -145,10 +175,15 @@ verification is rejected with a 401 and doesn't start your workflow.**
 
 Subscribe to everything (leave **Events** empty), or pick from: `filed`,
 `published`, `registered`, `renewed`, `abandoned`, `expired`,
-`opposition_filed`, `opposition_resolved`, `owner_changed`, `agent_changed`,
-`address_changed`, `deadline_created`, `deadline_missed`,
-`deadline_extended`, `office_action_received`, `renewal_reminder`,
-`renewal_overdue`.
+`owner_changed`, `renewal_reminder`, `renewal_overdue` and
+`name_watch.match`. An opposition raises no event; it is in a filing's history
+(**Filing → Get History**), where its office reports oppositions.
+
+**Coming from 0.3.x?** Eight events are gone from the list, because MarkMesh
+never sent them and refuses a subscription to them: `opposition_filed`,
+`opposition_resolved`, `agent_changed`, `address_changed`, `deadline_created`,
+`deadline_missed`, `deadline_extended` and `office_action_received`. Open the
+trigger, take them out and activate the workflow again.
 
 #### MarkMesh
 
@@ -156,9 +191,13 @@ Subscribe to everything (leave **Events** empty), or pick from: `filed`,
 |---|---|
 | **Search** | Search registers by mark text, across one or more offices |
 | **Trademark** | Get, Get Many |
-| **Filing** | Get, Get Many |
-| **Watch** | Start, Get Many, Delete |
+| **Filing** | Get, Get Many, Get History (what happened at the office since it was filed) |
+| **Watch** | Start (a filing of yours, or somebody else's mark by office and number), Get Many, Delete |
+| **Name Watch** | Start, Get New Marks, Get Many, Delete |
 | **Webhook Endpoint** | Send Test Event, Get Many |
+
+Search finds marks that sound like the query too, and says in `match` why each
+result is there: `same`, `sounds_alike` or `similar_spelling`.
 
 Search results include a `_meta` object with the per-office outcome: which
 offices answered, which failed, which timed out. **Check it.** A workflow
