@@ -20,7 +20,8 @@ export class MarkMesh implements INodeType {
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
-		description: 'Search trademark registers and manage a trademark portfolio',
+		description:
+			'Search trademark registers, check names for conflicts and keep a trademark portfolio',
 		// Exposed to AI agents as a tool. Trademark lookup is exactly
 		// the kind of grounded, citable retrieval an agent should be
 		// doing rather than recalling from training data.
@@ -43,6 +44,7 @@ export class MarkMesh implements INodeType {
 				type: 'options',
 				noDataExpression: true,
 				options: [
+					{ name: 'Client', value: 'client' },
 					{ name: 'Filing', value: 'filing' },
 					{ name: 'Name Watch', value: 'nameWatch' },
 					{ name: 'Search', value: 'search' },
@@ -62,6 +64,13 @@ export class MarkMesh implements INodeType {
 				displayOptions: { show: { resource: ['search'] } },
 				options: [
 					{
+						name: 'Check Names for Conflicts',
+						value: 'conflicts',
+						description:
+							'Find existing marks that overlap up to five proposed names. Returns the marks, never a verdict.',
+						action: 'Check names for conflicts',
+					},
+					{
 						name: 'Search Registers',
 						value: 'search',
 						description: 'Search trademark registers by mark text',
@@ -78,7 +87,19 @@ export class MarkMesh implements INodeType {
 				default: '',
 				placeholder: 'ACME',
 				description: 'Mark text to search for (at least 2 characters)',
-				displayOptions: { show: { resource: ['search'] } },
+				displayOptions: { show: { resource: ['search'], operation: ['search'] } },
+			},
+			{
+				displayName: 'Names',
+				name: 'names',
+				type: 'string',
+				typeOptions: { rows: 3 },
+				required: true,
+				default: '',
+				placeholder: 'NORTHSTAR',
+				description:
+					'One proposed name per line, up to five. The whole list is one call and counts as one request.',
+				displayOptions: { show: { resource: ['search'], operation: ['conflicts'] } },
 			},
 			{
 				displayName: 'Offices',
@@ -87,7 +108,7 @@ export class MarkMesh implements INodeType {
 				default: '',
 				placeholder: 'EU,DE',
 				description:
-					'Comma-separated country codes. Leave empty for the default set. Every result says which office answered and whether it was answered from the MarkMesh index or fetched live.',
+					'Comma-separated country codes or office names. Leave empty for EU, DE and US. A search also takes "all", for every register MarkMesh holds.',
 				displayOptions: { show: { resource: ['search'] } },
 			},
 			{
@@ -100,6 +121,137 @@ export class MarkMesh implements INodeType {
 				default: 50,
 				description: 'Max number of results to return',
 				displayOptions: { show: { resource: ['search'] } },
+			},
+			{
+				displayName: 'Options',
+				name: 'searchOptions',
+				type: 'collection',
+				placeholder: 'Add option',
+				default: {},
+				displayOptions: { show: { resource: ['search'], operation: ['search'] } },
+				options: [
+					{
+						displayName: 'Include International Registrations',
+						name: 'includeInternational',
+						type: 'boolean',
+						default: true,
+						description:
+							'Whether to include international (WIPO) registrations that designate a searched territory',
+					},
+					{
+						displayName: 'Nice Classes',
+						name: 'niceClasses',
+						type: 'string',
+						default: '',
+						placeholder: '9,42',
+						description:
+							'Comma-separated, 1 to 45. Marks whose classes MarkMesh does not hold are still returned.',
+					},
+					{
+						displayName: 'Sounds Alike',
+						name: 'soundsAlike',
+						type: 'boolean',
+						default: true,
+						description:
+							'Whether to also find marks that sound like the query but are spelt otherwise (names in Latin script)',
+					},
+				],
+			},
+			{
+				displayName: 'Options',
+				name: 'conflictOptions',
+				type: 'collection',
+				placeholder: 'Add option',
+				default: {},
+				displayOptions: { show: { resource: ['search'], operation: ['conflicts'] } },
+				options: [
+					{
+						displayName: 'Nice Classes',
+						name: 'niceClasses',
+						type: 'string',
+						default: '',
+						placeholder: '9,42',
+						description:
+							'Comma-separated, 1 to 45. Each mark found says in "shared_nice_classes" which of them it shares.',
+					},
+					{
+						displayName: 'Sounds Alike',
+						name: 'soundsAlike',
+						type: 'boolean',
+						default: true,
+						description:
+							'Whether to also find marks that sound like the names but are spelt otherwise (names in Latin script)',
+					},
+				],
+			},
+
+			// -- Client ------------------------------------------------
+			{
+				displayName: 'Operation',
+				name: 'operation',
+				type: 'options',
+				noDataExpression: true,
+				displayOptions: { show: { resource: ['client'] } },
+				options: [
+					{
+						name: 'Create',
+						value: 'create',
+						description: 'Add a client, the holder of the marks you keep for them',
+						action: 'Create a client',
+					},
+					{
+						name: 'Get Many',
+						value: 'getAll',
+						description: 'List the clients of your workspace',
+						action: 'Get many clients',
+					},
+				],
+				default: 'getAll',
+			},
+			{
+				displayName: 'Client Name',
+				name: 'newClientName',
+				type: 'string',
+				required: true,
+				default: '',
+				description: 'The full legal or business name',
+				displayOptions: { show: { resource: ['client'], operation: ['create'] } },
+			},
+			{
+				displayName: 'Additional Fields',
+				name: 'clientFields',
+				type: 'collection',
+				placeholder: 'Add Field',
+				default: {},
+				displayOptions: { show: { resource: ['client'], operation: ['create'] } },
+				options: [
+					{
+						displayName: 'External ID',
+						name: 'external_id',
+						type: 'string',
+						default: '',
+						description: 'Your own reference, such as the number in your CRM or billing system',
+					},
+					{
+						displayName: 'Notes',
+						name: 'notes',
+						type: 'string',
+						default: '',
+					},
+					{
+						displayName: 'Type',
+						name: 'type',
+						type: 'options',
+						options: [
+							{ name: 'Company', value: 'company' },
+							{ name: 'Government', value: 'government' },
+							{ name: 'Individual', value: 'individual' },
+							{ name: 'Nonprofit', value: 'nonprofit' },
+							{ name: 'Other', value: 'other' },
+						],
+						default: 'company',
+					},
+				],
 			},
 
 			// -- Trademark / Filing ------------------------------------
@@ -150,6 +302,19 @@ export class MarkMesh implements INodeType {
 						description: 'List records in your workspace',
 						action: 'Get many filings',
 					},
+					{
+						name: 'Import From Office',
+						value: 'import',
+						description: 'Add a filing to your workspace by office and number',
+						action: 'Import a filing from its office',
+					},
+					{
+						name: 'Refresh From Office',
+						value: 'refresh',
+						description:
+							'Fetch a filing from its office again. It runs in the background: read the filing shortly after. Needs the Professional plan.',
+						action: 'Refresh a filing from its office',
+					},
 				],
 				default: 'getAll',
 			},
@@ -160,7 +325,118 @@ export class MarkMesh implements INodeType {
 				required: true,
 				default: '',
 				displayOptions: {
-					show: { resource: ['trademark', 'filing'], operation: ['get', 'history'] },
+					show: { resource: ['trademark', 'filing'], operation: ['get', 'history', 'refresh'] },
+				},
+			},
+
+			{
+				displayName: 'Office',
+				name: 'office',
+				type: 'string',
+				required: true,
+				default: '',
+				placeholder: 'EU',
+				description: 'The office of the filing, as a code such as EU, DE or US',
+				displayOptions: { show: { resource: ['filing'], operation: ['import'] } },
+			},
+			{
+				displayName: 'Number',
+				name: 'number',
+				type: 'string',
+				required: true,
+				default: '',
+				description:
+					'The application or registration number at that office. A filing MarkMesh already holds imports on any plan; one it has to look up at the office needs the Professional plan.',
+				displayOptions: { show: { resource: ['filing'], operation: ['import'] } },
+			},
+			{
+				displayName: 'Import Into',
+				name: 'importInto',
+				type: 'options',
+				options: [
+					{ name: 'A New Trademark', value: 'new' },
+					{ name: 'An Existing Trademark', value: 'existing' },
+				],
+				default: 'new',
+				required: true,
+				displayOptions: { show: { resource: ['filing'], operation: ['import'] } },
+			},
+			{
+				displayName: 'Trademark ID',
+				name: 'importTrademarkId',
+				type: 'string',
+				required: true,
+				default: '',
+				description: 'The trademark that gets the filing. Find it with the Trademark resource.',
+				displayOptions: {
+					show: { resource: ['filing'], operation: ['import'], importInto: ['existing'] },
+				},
+			},
+			{
+				displayName: 'Trademark Name',
+				name: 'importName',
+				type: 'string',
+				required: true,
+				default: '',
+				description: 'The name of the new trademark',
+				displayOptions: {
+					show: { resource: ['filing'], operation: ['import'], importInto: ['new'] },
+				},
+			},
+			{
+				displayName: 'Belongs To',
+				name: 'importOwner',
+				type: 'options',
+				options: [
+					{
+						name: 'A Client, by ID',
+						value: 'clientId',
+					},
+					{
+						name: 'A Client, by Name',
+						value: 'clientName',
+						description: 'The client of that name, or a new one when there is none',
+					},
+					{
+						name: 'This Workspace',
+						value: 'workspace',
+						description: 'A mark of your own, without a client',
+					},
+				],
+				default: 'workspace',
+				required: true,
+				displayOptions: {
+					show: { resource: ['filing'], operation: ['import'], importInto: ['new'] },
+				},
+			},
+			{
+				displayName: 'Client ID',
+				name: 'importClientId',
+				type: 'string',
+				required: true,
+				default: '',
+				displayOptions: {
+					show: {
+						resource: ['filing'],
+						operation: ['import'],
+						importInto: ['new'],
+						importOwner: ['clientId'],
+					},
+				},
+			},
+			{
+				displayName: 'Client Name',
+				name: 'importClientName',
+				type: 'string',
+				required: true,
+				default: '',
+				displayOptions: {
+					show: {
+						resource: ['filing'],
+						operation: ['import'],
+						importInto: ['new'],
+						importOwner: ['clientName'],
+					},
 				},
 			},
 
@@ -420,7 +696,7 @@ export class MarkMesh implements INodeType {
 				description: 'Whether to return all results or only up to a given limit',
 				displayOptions: {
 					show: {
-						resource: ['trademark', 'filing', 'watch', 'nameWatch', 'endpoint'],
+						resource: ['client', 'trademark', 'filing', 'watch', 'nameWatch', 'endpoint'],
 						operation: ['getAll', 'matches'],
 					},
 				},
@@ -436,7 +712,7 @@ export class MarkMesh implements INodeType {
 				description: 'Max number of results to return',
 				displayOptions: {
 					show: {
-						resource: ['trademark', 'filing', 'watch', 'nameWatch', 'endpoint'],
+						resource: ['client', 'trademark', 'filing', 'watch', 'nameWatch', 'endpoint'],
 						operation: ['getAll', 'matches'],
 						returnAll: [false],
 					},
@@ -488,6 +764,10 @@ async function run(
 	operation: string,
 	i: number,
 ): Promise<IDataObject[]> {
+	if (resource === 'search' && operation === 'conflicts') {
+		return await checkNames.call(this, i);
+	}
+
 	if (resource === 'search') {
 		const q = this.getNodeParameter('query', i) as string;
 		const offices = this.getNodeParameter('offices', i, '') as string;
@@ -495,8 +775,22 @@ async function run(
 
 		const qs: IDataObject = { q, limit };
 
-		if (offices.trim() !== '') {
-			qs.offices = offices.replace(/\s/g, '');
+		if (list(offices).length > 0) {
+			qs.offices = list(offices).join(',');
+		}
+
+		// Only what was set: an option left out keeps the API's default,
+		// which is what a workflow saved before 0.5.0 gets too.
+		const options = this.getNodeParameter('searchOptions', i, {}) as IDataObject;
+
+		if (options.includeInternational !== undefined) {
+			qs.include_international = options.includeInternational;
+		}
+		if (options.soundsAlike !== undefined) {
+			qs.sounds_alike = options.soundsAlike;
+		}
+		if (list((options.niceClasses as string) ?? '').length > 0) {
+			qs.nice_classes = list(options.niceClasses as string).join(',');
 		}
 
 		const response = await markMeshApiRequest.call(this, 'GET', '/search', undefined, qs);
@@ -522,6 +816,26 @@ async function run(
 			return flattenResponse(await markMeshApiRequest.call(this, 'GET', `${path}/${id}`));
 		}
 
+		if (operation === 'import') {
+			return flattenResponse(
+				await markMeshApiRequest.call(
+					this,
+					'POST',
+					'/filings/import_from_office',
+					importBody.call(this, i),
+				),
+			);
+		}
+
+		if (operation === 'refresh') {
+			const id = this.getNodeParameter('recordId', i) as string;
+			return flattenResponse(
+				await markMeshApiRequest.call(this, 'PATCH', `/filings/${id}/refresh_from_office`, {
+					data: { type: 'filing', id, attributes: {} },
+				}),
+			);
+		}
+
 		if (operation === 'history') {
 			const id = this.getNodeParameter('recordId', i) as string;
 			// One item with the list and what the office reports at all
@@ -540,6 +854,25 @@ async function run(
 		}
 
 		return await getAll.call(this, path, i);
+	}
+
+	if (resource === 'client') {
+		if (operation === 'getAll') {
+			return await getAll.call(this, '/clients', i);
+		}
+
+		if (operation === 'create') {
+			const fields = this.getNodeParameter('clientFields', i, {}) as IDataObject;
+
+			return flattenResponse(
+				await markMeshApiRequest.call(this, 'POST', '/clients', {
+					data: {
+						type: 'client',
+						attributes: { ...fields, name: this.getNodeParameter('newClientName', i) as string },
+					},
+				}),
+			);
+		}
 	}
 
 	if (resource === 'watch') {
@@ -655,6 +988,66 @@ async function run(
 		this.getNode(),
 		`Unsupported operation "${operation}" on resource "${resource}"`,
 	);
+}
+
+/**
+ * One item per proposed name, so a workflow can branch on each of them.
+ *
+ * `offices` goes on every item: a name without candidates means nothing
+ * found only where the offices answered.
+ */
+async function checkNames(this: IExecuteFunctions, i: number): Promise<IDataObject[]> {
+	const names = (this.getNodeParameter('names', i) as string)
+		.split('\n')
+		.map((name) => name.trim())
+		.filter((name) => name !== '');
+	const offices = list(this.getNodeParameter('offices', i, '') as string);
+	const options = this.getNodeParameter('conflictOptions', i, {}) as IDataObject;
+	const classes = list((options.niceClasses as string) ?? '');
+
+	const response = await markMeshApiRequest.call(this, 'POST', '/filings/search_conflicts', {
+		data: {
+			names,
+			limit: this.getNodeParameter('limit', i, 25) as number,
+			...(offices.length > 0 ? { offices } : {}),
+			...(classes.length > 0 ? { nice_classes: classes.map(Number) } : {}),
+			...(options.soundsAlike !== undefined ? { sounds_alike: options.soundsAlike } : {}),
+		},
+	});
+
+	const byName = (response.candidates_by_name ?? {}) as Record<string, IDataObject[]>;
+
+	return ((response.names as string[]) ?? names).map((name) => ({
+		name,
+		candidate_count: byName[name]?.length ?? 0,
+		candidates: byName[name] ?? [],
+		nice_classes: response.nice_classes ?? [],
+		offices: response.offices ?? null,
+		disclaimer: response.disclaimer ?? null,
+	}));
+}
+
+/** The flat body of the import: the filing, and the trademark it goes to. */
+function importBody(this: IExecuteFunctions, i: number): IDataObject {
+	const filing = {
+		office: this.getNodeParameter('office', i) as string,
+		number: this.getNodeParameter('number', i) as string,
+	};
+
+	if (this.getNodeParameter('importInto', i) === 'existing') {
+		return { ...filing, trademark_id: this.getNodeParameter('importTrademarkId', i) as string };
+	}
+
+	const named = { ...filing, name: this.getNodeParameter('importName', i) as string };
+
+	switch (this.getNodeParameter('importOwner', i)) {
+		case 'clientId':
+			return { ...named, client_id: this.getNodeParameter('importClientId', i) as string };
+		case 'clientName':
+			return { ...named, client_name: this.getNodeParameter('importClientName', i) as string };
+		default:
+			return { ...named, without_client: true };
+	}
 }
 
 /** "9, 42" as ["9", "42"]. */

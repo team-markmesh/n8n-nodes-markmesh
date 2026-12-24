@@ -1,7 +1,7 @@
 {
   "name": "n8n-nodes-markmesh",
-  "version": "0.4.0",
-  "description": "n8n community node for MarkMesh: search trademark registers, read your portfolio, watch filings and names, and start a workflow when a filing changes or somebody files a mark like yours.",
+  "version": "0.5.0",
+  "description": "n8n community node for MarkMesh: search trademark registers, check names for conflicts, import filings, watch filings and names, and start a workflow when a filing changes or somebody files a mark like yours.",
   "keywords": [
     "n8n-community-node-package",
     "n8n",
@@ -18,7 +18,7 @@
   "homepage": "https://github.com/team-markmesh/n8n-nodes-markmesh#readme",
   "author": {
     "name": "MarkMesh",
-    "email": "support@markmesh.com",
+    "email": "hello@markmesh.com",
     "url": "https://markmesh.com"
   },
   "repository": {
