@@ -86,8 +86,37 @@ export async function markMeshApiRequest(
 			options,
 		)) as IDataObject;
 	} catch (error) {
-		throw new NodeApiError(this.getNode(), error as never);
+		const failure =
+			error instanceof NodeApiError ? error : new NodeApiError(this.getNode(), error as never);
+		const reason = refusal(error as IDataObject);
+
+		// n8n's own text for a 4xx is "Bad request - please check your
+		// parameters". MarkMesh says what is wrong ("This filing is already
+		// in your workspace.", "… needs the Professional plan"), so that is
+		// what the canvas shows.
+		if (reason !== '') {
+			failure.message = reason;
+		}
+
+		throw failure;
 	}
+}
+
+/** The reasons in a JSON:API error answer, wherever n8n keeps the body. */
+function refusal(error: IDataObject): string {
+	const cause = error.cause as IDataObject | undefined;
+	const body = ((error.context as IDataObject | undefined)?.data ??
+		(cause?.response as IDataObject | undefined)?.data ??
+		(error.response as IDataObject | undefined)?.data) as IDataObject | undefined;
+
+	if (!Array.isArray(body?.errors)) {
+		return '';
+	}
+
+	return (body.errors as IDataObject[])
+		.map(({ detail, title }) => detail ?? title)
+		.filter((text) => typeof text === 'string' && text !== '')
+		.join(' ');
 }
 
 /**

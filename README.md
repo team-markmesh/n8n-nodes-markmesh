@@ -267,6 +267,9 @@ number, and puts the filing into a new trademark or one you have. A new one
 belongs to your workspace or to a client; a client named by name is created
 when there is none. A filing your workspace already has is refused.
 
+When MarkMesh refuses a call, the node shows its reason, for example "This filing
+is already in your workspace."
+
 Editing and deleting trademarks, filings and clients is not in this node. For
 those, call the [REST API](https://markmesh.com/api/docs) with n8n's HTTP
 Request node and the same key.
@@ -275,7 +278,7 @@ Request node and the same key.
 
 | | Requirement |
 |---|---|
-| **n8n** | 1.x (`n8nNodesApiVersion: 1`) |
+| **n8n** | 1.x and 2.x (`n8nNodesApiVersion: 1`) |
 | **Node.js** | 20.15 or later, matching n8n's own requirement |
 
 The trigger can't deliver to `http://localhost`. MarkMesh checks that a
