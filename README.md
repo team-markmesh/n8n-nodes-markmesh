@@ -7,7 +7,7 @@
 
 # n8n-nodes-markmesh
 
-Trademark search, monitoring and portfolio data for [n8n](https://n8n.io), powered by [MarkMesh](https://markmesh.com).
+Trademark search, conflict checks, monitoring and portfolio data for [n8n](https://n8n.io), powered by [MarkMesh](https://markmesh.com).
 
 [![n8n community node](https://img.shields.io/badge/n8n-community%20node-EA4B71?logo=n8n&logoColor=white)](https://docs.n8n.io/integrations/community-nodes/)
 [![npm version](https://img.shields.io/npm/v/n8n-nodes-markmesh?logo=npm&color=CB3837)](https://www.npmjs.com/package/n8n-nodes-markmesh)
@@ -40,7 +40,8 @@ npm install n8n-nodes-markmesh
 
 ## What it does
 
-Search trademark registers by name and by sound, and start a workflow the
+Search trademark registers by name and by sound, check a shortlist of names
+for conflicts, import filings from their office, and start a workflow the
 moment a mark you're watching changes (published, registered, renewed,
 abandoned, a new owner) or somebody files a new mark like a name you watch.
 
@@ -55,8 +56,11 @@ What you can build:
 - **New marks like yours.** Somebody files a mark that looks or sounds like
   your client's: `name_watch.match` puts it in front of the responsible
   attorney, with a link to the office's record.
-- **Clearance triage.** A product name arrives from a form, n8n searches it
-  across your chosen registers and routes anything with a hit to a human.
+- **Clearance triage.** Product names arrive from a form, n8n checks them for
+  conflicts in your chosen registers and puts what it finds in front of a
+  human.
+- **New matter intake.** A client's list of numbers arrives as a spreadsheet,
+  n8n imports each filing from its office for that client.
 - **Portfolio sync.** Mirror filings and their status into your own database
   or a spreadsheet on a schedule.
 
@@ -137,7 +141,53 @@ receives both.
 Enable **Raw Payload** in the trigger's options if you'd rather handle the
 envelope yourself.
 
+## Example: check names for conflicts
+
+```
+Form (one product name per line)
+  → MarkMesh: Search → Check Names for Conflicts
+  → If {{ $json.candidate_count > 0 || $json.offices.failed.length > 0
+          || $json.offices.timed_out.length > 0
+          || $json.offices.not_asked_live.length > 0 }}
+      → a person looks at it
+```
+
+You get one item for each name:
+
+```json
+{
+  "name": "NORTHSTAR",
+  "candidate_count": 1,
+  "candidates": [
+    { "mark_text": "NORTHSTAR", "match": "same", "text_similarity": 1.0,
+      "shared_nice_classes": [9], "status": "registered", "owner_name": "…",
+      "jurisdiction": "…", "application_number": "…", "provenance": { "…": "…" } }
+  ],
+  "nice_classes": [9],
+  "offices": { "attempted": ["…"], "succeeded": ["…"], "failed": [],
+               "timed_out": [], "not_asked_live": [] },
+  "disclaimer": "…"
+}
+```
+
+**This is conflict data, not a clearance opinion.** There is no verdict and no
+risk score. A name without candidates means "nothing found at the offices that
+answered", never "free to use": that is a legal judgement for a qualified
+professional.
+
 ## Details
+
+### Plans
+
+| Plan | Price | Requests | What's included |
+|---|---|---|---|
+| Free | $0, no card | 1,000 a month | Searches and conflict checks answered from the MarkMesh index, your portfolio, and imports of filings the index holds |
+| Professional | $199 a month (excl. tax) | 100,000 a month | Adds live office lookups, imports from the office, the office's full record in a filing's history, watches on filings and names, webhooks and refreshing a filing from its office |
+
+**MarkMesh Trigger** needs Professional: it lives on webhooks and watches.
+Every call that succeeds counts as one request, a conflict check of up to five
+names too. **Return All** makes one call for every 100 records. Deliveries to
+your trigger are free. Details: [pricing](https://markmesh.com/pricing).
 
 ### Credentials
 
@@ -189,20 +239,37 @@ trigger, take them out and activate the workflow again.
 
 | Resource | Operations |
 |---|---|
-| **Search** | Search registers by mark text, across one or more offices |
+| **Search** | Search Registers (by mark text, across one or more offices), Check Names for Conflicts (up to five names in one call) |
+| **Client** | Create, Get Many |
 | **Trademark** | Get, Get Many |
-| **Filing** | Get, Get Many, Get History (what happened at the office since it was filed) |
+| **Filing** | Get, Get Many, Get History (what happened at the office since it was filed), Import From Office, Refresh From Office |
 | **Watch** | Start (a filing of yours, or somebody else's mark by office and number), Get Many, Delete |
 | **Name Watch** | Start, Get New Marks, Get Many, Delete |
 | **Webhook Endpoint** | Send Test Event, Get Many |
 
-Search finds marks that sound like the query too, and says in `match` why each
-result is there: `same`, `sounds_alike` or `similar_spelling`.
+Both searches look at EU, DE and US unless you name other **Offices**, by code
+(`EU`, `JP`) or name (`EUIPO`). For Search Registers, `all` covers every
+register MarkMesh holds.
+
+Both find marks that sound like the name too, and say in `match` why each
+result is there: `same`, `sounds_alike`, `similar_spelling`, or `null` when its
+owner, a number or another text was found, not its name. Turn **Sounds Alike**
+off in the options to search by spelling alone.
 
 Search results include a `_meta` object with the per-office outcome: which
-offices answered, which failed, which timed out. **Check it.** A workflow
+offices answered, which failed, which timed out, and which were not asked
+because live lookups need Professional. **Check it.** A workflow
 that can't see that half the offices timed out will treat a partial result
 set as a complete one.
+
+**Import From Office** takes the office and the application or registration
+number, and puts the filing into a new trademark or one you have. A new one
+belongs to your workspace or to a client; a client named by name is created
+when there is none. A filing your workspace already has is refused.
+
+Editing and deleting trademarks, filings and clients is not in this node. For
+those, call the [REST API](https://markmesh.com/api/docs) with n8n's HTTP
+Request node and the same key.
 
 ### Compatibility
 
@@ -255,6 +322,8 @@ Pull requests are welcome.
 - [get-started.md](https://markmesh.com/get-started.md): a setup playbook to
   hand an agent
 - [API docs](https://markmesh.com/api/docs): the REST API and OpenAPI spec
+- [MarkMesh for agents](https://github.com/team-markmesh/skills): the same data
+  over MCP, with the skill that goes with it
 - [Coverage](https://markmesh.com/coverage): what MarkMesh holds, per register
 - [n8n community nodes documentation](https://docs.n8n.io/integrations/community-nodes/)
 - [Creating nodes for n8n](https://docs.n8n.io/integrations/creating-nodes/)
