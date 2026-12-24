@@ -44,6 +44,7 @@ export class MarkMesh implements INodeType {
 				noDataExpression: true,
 				options: [
 					{ name: 'Filing', value: 'filing' },
+					{ name: 'Name Watch', value: 'nameWatch' },
 					{ name: 'Search', value: 'search' },
 					{ name: 'Trademark', value: 'trademark' },
 					{ name: 'Watch', value: 'watch' },
@@ -86,7 +87,7 @@ export class MarkMesh implements INodeType {
 				default: '',
 				placeholder: 'EU,DE',
 				description:
-					'Comma-separated country codes. Leave empty for the default set. Every result says which office answered and whether it was served from the MarkMesh corpus or fetched live.',
+					'Comma-separated country codes. Leave empty for the default set. Every result says which office answered and whether it was answered from the MarkMesh index or fetched live.',
 				displayOptions: { show: { resource: ['search'] } },
 			},
 			{
@@ -107,7 +108,7 @@ export class MarkMesh implements INodeType {
 				name: 'operation',
 				type: 'options',
 				noDataExpression: true,
-				displayOptions: { show: { resource: ['trademark', 'filing'] } },
+				displayOptions: { show: { resource: ['trademark'] } },
 				options: [
 					{
 						name: 'Get',
@@ -125,12 +126,42 @@ export class MarkMesh implements INodeType {
 				default: 'getAll',
 			},
 			{
+				displayName: 'Operation',
+				name: 'operation',
+				type: 'options',
+				noDataExpression: true,
+				displayOptions: { show: { resource: ['filing'] } },
+				options: [
+					{
+						name: 'Get',
+						value: 'get',
+						description: 'Get a single record by ID',
+						action: 'Get a filing',
+					},
+					{
+						name: 'Get History',
+						value: 'history',
+						description: 'What happened to the mark at its office since it was filed',
+						action: 'Get the history of a filing',
+					},
+					{
+						name: 'Get Many',
+						value: 'getAll',
+						description: 'List records in your workspace',
+						action: 'Get many filings',
+					},
+				],
+				default: 'getAll',
+			},
+			{
 				displayName: 'ID',
 				name: 'recordId',
 				type: 'string',
 				required: true,
 				default: '',
-				displayOptions: { show: { resource: ['trademark', 'filing'], operation: ['get'] } },
+				displayOptions: {
+					show: { resource: ['trademark', 'filing'], operation: ['get', 'history'] },
+				},
 			},
 
 			// -- Watch -------------------------------------------------
@@ -164,10 +195,25 @@ export class MarkMesh implements INodeType {
 			},
 			{
 				displayName:
-					'The MarkMesh Trigger only fires for filings that are being watched. Start a watch here for any filing whose changes should reach this workflow.',
+					'The MarkMesh Trigger only fires for filings that are being watched. Start a watch here for any filing whose changes should reach this workflow. Watches need the Professional plan.',
 				name: 'watchNotice',
 				type: 'notice',
 				default: '',
+				displayOptions: { show: { resource: ['watch'], operation: ['create'] } },
+			},
+			{
+				displayName: 'Mark to Watch',
+				name: 'watchBy',
+				type: 'options',
+				options: [
+					{ name: 'A Filing of Your Workspace', value: 'filing' },
+					{
+						name: 'Somebody Else’s Mark, by Office and Number',
+						value: 'number',
+						description: 'It is watched without becoming one of your trademarks',
+					},
+				],
+				default: 'filing',
 				displayOptions: { show: { resource: ['watch'], operation: ['create'] } },
 			},
 			{
@@ -177,7 +223,33 @@ export class MarkMesh implements INodeType {
 				required: true,
 				default: '',
 				description: 'The filing to watch. Find it with the Filing resource.',
-				displayOptions: { show: { resource: ['watch'], operation: ['create'] } },
+				displayOptions: {
+					show: { resource: ['watch'], operation: ['create'] },
+					hide: { watchBy: ['number'] },
+				},
+			},
+			{
+				displayName: 'Office',
+				name: 'office',
+				type: 'string',
+				required: true,
+				default: '',
+				placeholder: 'EU',
+				description: 'The office of the mark, as a code such as EU, DE or US',
+				displayOptions: {
+					show: { resource: ['watch'], operation: ['create'], watchBy: ['number'] },
+				},
+			},
+			{
+				displayName: 'Number',
+				name: 'number',
+				type: 'string',
+				required: true,
+				default: '',
+				description: 'The application or registration number at that office',
+				displayOptions: {
+					show: { resource: ['watch'], operation: ['create'], watchBy: ['number'] },
+				},
 			},
 			{
 				displayName: 'Notify',
@@ -210,6 +282,90 @@ export class MarkMesh implements INodeType {
 				required: true,
 				default: '',
 				displayOptions: { show: { resource: ['watch'], operation: ['delete'] } },
+			},
+
+			// -- Name watch --------------------------------------------
+			{
+				displayName: 'Operation',
+				name: 'operation',
+				type: 'options',
+				noDataExpression: true,
+				displayOptions: { show: { resource: ['nameWatch'] } },
+				options: [
+					{
+						name: 'Delete',
+						value: 'delete',
+						description: 'Stop watching a name. The marks it found are deleted with it.',
+						action: 'Delete a name watch',
+					},
+					{
+						name: 'Get Many',
+						value: 'getAll',
+						description: 'List the names your workspace watches',
+						action: 'Get many name watches',
+					},
+					{
+						name: 'Get New Marks',
+						value: 'matches',
+						description: 'List the new marks your name watches found, newest first',
+						action: 'Get new marks like a watched name',
+					},
+					{
+						name: 'Start',
+						value: 'create',
+						description: 'Hear when somebody files a new mark like a name',
+						action: 'Start a name watch',
+					},
+				],
+				default: 'getAll',
+			},
+			{
+				displayName: 'Name',
+				name: 'watchedName',
+				type: 'string',
+				required: true,
+				default: '',
+				placeholder: 'NORDLICHT',
+				description:
+					'The name to watch, filed or not. Marks filed before the watch begins are not reported. Needs the Professional plan.',
+				displayOptions: { show: { resource: ['nameWatch'], operation: ['create'] } },
+			},
+			{
+				displayName: 'Nice Classes',
+				name: 'niceClasses',
+				type: 'string',
+				default: '',
+				placeholder: '9,42',
+				description:
+					'Comma-separated, 1 to 45. Leave empty for all. Naming classes keeps a common word quiet.',
+				displayOptions: { show: { resource: ['nameWatch'], operation: ['create'] } },
+			},
+			{
+				displayName: 'Offices',
+				name: 'watchOffices',
+				type: 'string',
+				default: '',
+				placeholder: 'EU,DE',
+				description:
+					'Comma-separated codes. Leave empty for every register MarkMesh holds. The answer says in "registers" where new marks can be seen yet.',
+				displayOptions: { show: { resource: ['nameWatch'], operation: ['create'] } },
+			},
+			{
+				displayName: 'Name Watch ID',
+				name: 'nameWatchId',
+				type: 'string',
+				required: true,
+				default: '',
+				displayOptions: { show: { resource: ['nameWatch'], operation: ['delete'] } },
+			},
+			{
+				displayName: 'Since',
+				name: 'since',
+				type: 'dateTime',
+				default: '',
+				description:
+					'Only marks found after this time. Leave empty for all that are not marked as not relevant.',
+				displayOptions: { show: { resource: ['nameWatch'], operation: ['matches'] } },
 			},
 
 			// -- Webhook endpoint --------------------------------------
@@ -263,7 +419,10 @@ export class MarkMesh implements INodeType {
 				default: false,
 				description: 'Whether to return all results or only up to a given limit',
 				displayOptions: {
-					show: { resource: ['trademark', 'filing', 'watch', 'endpoint'], operation: ['getAll'] },
+					show: {
+						resource: ['trademark', 'filing', 'watch', 'nameWatch', 'endpoint'],
+						operation: ['getAll', 'matches'],
+					},
 				},
 			},
 			{
@@ -277,8 +436,8 @@ export class MarkMesh implements INodeType {
 				description: 'Max number of results to return',
 				displayOptions: {
 					show: {
-						resource: ['trademark', 'filing', 'watch', 'endpoint'],
-						operation: ['getAll'],
+						resource: ['trademark', 'filing', 'watch', 'nameWatch', 'endpoint'],
+						operation: ['getAll', 'matches'],
 						returnAll: [false],
 					},
 				},
@@ -297,9 +456,7 @@ export class MarkMesh implements INodeType {
 			try {
 				const results = await run.call(this, resource, operation, i);
 
-				returnData.push(
-					...results.map((json) => ({ json, pairedItem: { item: i } })),
-				);
+				returnData.push(...results.map((json) => ({ json, pairedItem: { item: i } })));
 			} catch (error) {
 				// One bad input item should not discard the work already
 				// done for the others — that is what "continue on fail"
@@ -365,6 +522,23 @@ async function run(
 			return flattenResponse(await markMeshApiRequest.call(this, 'GET', `${path}/${id}`));
 		}
 
+		if (operation === 'history') {
+			const id = this.getNodeParameter('recordId', i) as string;
+			// One item with the list and what the office reports at all
+			// (`covers`): entries alone would let a workflow read "no
+			// opposition" out of an office that publishes none.
+			const response = await markMeshApiRequest.call(
+				this,
+				'GET',
+				`${path}/${id}/history`,
+				undefined,
+				{
+					limit: 500,
+				},
+			);
+			return [{ filing_id: id, ...response }];
+		}
+
 		return await getAll.call(this, path, i);
 	}
 
@@ -374,11 +548,17 @@ async function run(
 		}
 
 		if (operation === 'create') {
-			const filingId = this.getNodeParameter('filingId', i) as string;
 			const recipientMode = this.getNodeParameter('recipientMode', i) as string;
+			// Workflows saved before 0.4.0 have no `watchBy`: a filing.
+			const byNumber = this.getNodeParameter('watchBy', i, 'filing') === 'number';
 
 			const attributes: IDataObject = {
-				filing_id: filingId,
+				...(byNumber
+					? {
+							office: this.getNodeParameter('office', i) as string,
+							number: this.getNodeParameter('number', i) as string,
+						}
+					: { filing_id: this.getNodeParameter('filingId', i) as string }),
 				recipient_mode: recipientMode,
 			};
 
@@ -396,6 +576,45 @@ async function run(
 		if (operation === 'delete') {
 			const id = this.getNodeParameter('watchId', i) as string;
 			await markMeshApiRequest.call(this, 'DELETE', `/filing-watches/${id}`);
+			return [{ success: true, id }];
+		}
+	}
+
+	if (resource === 'nameWatch') {
+		if (operation === 'getAll') {
+			return await getAll.call(this, '/name-watches', i);
+		}
+
+		if (operation === 'matches') {
+			const since = this.getNodeParameter('since', i, '') as string;
+			return await getAll.call(
+				this,
+				'/name-watch-matches',
+				i,
+				since ? { since: new Date(since).toISOString() } : {},
+			);
+		}
+
+		if (operation === 'create') {
+			const classes = list(this.getNodeParameter('niceClasses', i, '') as string);
+			const offices = list(this.getNodeParameter('watchOffices', i, '') as string);
+
+			const attributes: IDataObject = {
+				name: this.getNodeParameter('watchedName', i) as string,
+				...(classes.length > 0 ? { nice_classes: classes.map(Number) } : {}),
+				...(offices.length > 0 ? { offices } : {}),
+			};
+
+			const response = await markMeshApiRequest.call(this, 'POST', '/name-watches', {
+				data: { type: 'name_watch', attributes },
+			});
+
+			return flattenResponse(response);
+		}
+
+		if (operation === 'delete') {
+			const id = this.getNodeParameter('nameWatchId', i) as string;
+			await markMeshApiRequest.call(this, 'DELETE', `/name-watches/${id}`);
 			return [{ success: true, id }];
 		}
 	}
@@ -438,8 +657,21 @@ async function run(
 	);
 }
 
+/** "9, 42" as ["9", "42"]. */
+function list(value: string): string[] {
+	return value
+		.split(',')
+		.map((part) => part.trim())
+		.filter((part) => part !== '');
+}
+
 /** Offset pagination over a JSON:API collection route. */
-async function getAll(this: IExecuteFunctions, path: string, i: number): Promise<IDataObject[]> {
+async function getAll(
+	this: IExecuteFunctions,
+	path: string,
+	i: number,
+	query: IDataObject = {},
+): Promise<IDataObject[]> {
 	const returnAll = this.getNodeParameter('returnAll', i, false) as boolean;
 	const limit = this.getNodeParameter('limit', i, 50) as number;
 
@@ -453,6 +685,7 @@ async function getAll(this: IExecuteFunctions, path: string, i: number): Promise
 
 	for (;;) {
 		const response = await markMeshApiRequest.call(this, 'GET', path, undefined, {
+			...query,
 			'page[limit]': pageSize,
 			'page[offset]': offset,
 		});
