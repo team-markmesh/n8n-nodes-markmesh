@@ -202,6 +202,8 @@ ID to look up and no environment to select.
 | `mm_live_*` | Your live workspace |
 | `mm_test_*` | Your sandbox |
 
+A sandbox key searches test marks only, never the real registers.
+
 **Sandbox keys don't deliver webhooks.** The event is recorded in the
 MarkMesh delivery ledger as skipped rather than sent, so you can see that it
 happened, but a trigger on a sandbox key won't fire. Use a live key to test
@@ -240,7 +242,7 @@ trigger, take them out and activate the workflow again.
 | Resource | Operations |
 |---|---|
 | **Search** | Search Registers (by mark text, across one or more offices), Check Names for Conflicts (up to five names in one call) |
-| **Client** | Create, Get Many |
+| **Client** | Create, Get Many, Close, Delete (a closed client, for good) |
 | **Trademark** | Get, Get Many |
 | **Filing** | Get, Get Many, Get History (what happened at the office since it was filed), Import From Office, Refresh From Office |
 | **Watch** | Start (a filing of yours, or somebody else's mark by office and number), Get Many, Delete |
@@ -267,11 +269,20 @@ number, and puts the filing into a new trademark or one you have. A new one
 belongs to your workspace or to a client; a client named by name is created
 when there is none. A filing your workspace already has is refused.
 
+**Client → Delete** removes a client for good: its contact details and notes, its
+trademarks with their filings, history and watches. It takes a closed client
+only, so close it first. There is no undo.
+
+There is a daily limit on asking an office live. Past it, an import, a refresh
+and a watch by office and number are refused until midnight UTC, with a message
+that names the office. A search still answers from the MarkMesh index and lists
+that office under `offices_failed` with the reason `lookup_limit_reached`.
+
 When MarkMesh refuses a call, the node shows its reason, for example "This filing
 is already in your workspace."
 
-Editing and deleting trademarks, filings and clients is not in this node. For
-those, call the [REST API](https://markmesh.com/api/docs) with n8n's HTTP
+Editing trademarks, filings and clients, and deleting a trademark or a filing, is
+not in this node. For those, call the [REST API](https://markmesh.com/api/docs) with n8n's HTTP
 Request node and the same key.
 
 ### Compatibility
