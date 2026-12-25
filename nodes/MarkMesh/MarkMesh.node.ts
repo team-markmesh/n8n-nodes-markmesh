@@ -194,10 +194,23 @@ export class MarkMesh implements INodeType {
 				displayOptions: { show: { resource: ['client'] } },
 				options: [
 					{
+						name: 'Close',
+						value: 'close',
+						description: 'Set a client to closed. It can be restored in MarkMesh.',
+						action: 'Close a client',
+					},
+					{
 						name: 'Create',
 						value: 'create',
 						description: 'Add a client, the holder of the marks you keep for them',
 						action: 'Create a client',
+					},
+					{
+						name: 'Delete',
+						value: 'delete',
+						description:
+							'Delete a closed client for good, with its trademarks, their filings and watches. Cannot be undone.',
+						action: 'Delete a client',
 					},
 					{
 						name: 'Get Many',
@@ -207,6 +220,22 @@ export class MarkMesh implements INodeType {
 					},
 				],
 				default: 'getAll',
+			},
+			{
+				displayName: 'Client ID',
+				name: 'clientId',
+				type: 'string',
+				required: true,
+				default: '',
+				displayOptions: { show: { resource: ['client'], operation: ['close', 'delete'] } },
+			},
+			{
+				displayName:
+					'This deletes the client, its trademarks, their filings, history and watches for good. MarkMesh refuses a client that is not closed.',
+				name: 'clientDeleteNotice',
+				type: 'notice',
+				default: '',
+				displayOptions: { show: { resource: ['client'], operation: ['delete'] } },
 			},
 			{
 				displayName: 'Client Name',
@@ -872,6 +901,30 @@ async function run(
 					},
 				}),
 			);
+		}
+
+		if (operation === 'close') {
+			const id = this.getNodeParameter('clientId', i) as string;
+
+			return flattenResponse(
+				await markMeshApiRequest.call(this, 'PATCH', `/clients/${encodeURIComponent(id)}/close`, {
+					data: { type: 'client', id, attributes: {} },
+				}),
+			);
+		}
+
+		if (operation === 'delete') {
+			const id = this.getNodeParameter('clientId', i) as string;
+
+			// An empty ID would address the whole collection.
+			if (id.trim() === '') {
+				throw new NodeOperationError(this.getNode(), 'Enter the ID of the client to delete.', {
+					itemIndex: i,
+				});
+			}
+
+			await markMeshApiRequest.call(this, 'DELETE', `/clients/${encodeURIComponent(id)}`);
+			return [{ success: true, id }];
 		}
 	}
 

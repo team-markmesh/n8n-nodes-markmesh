@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-markmesh",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "n8n community node for MarkMesh: search trademark registers, check names for conflicts, import filings, watch filings and names, and start a workflow when a filing changes or somebody files a mark like yours.",
   "keywords": [
     "n8n-community-node-package",
