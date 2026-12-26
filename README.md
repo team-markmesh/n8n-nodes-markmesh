@@ -185,7 +185,7 @@ professional.
 | Professional | $199 a month (excl. tax) | 100,000 a month | Adds live office lookups, imports from the office, the office's full record in a filing's history, watches on filings and names, webhooks and refreshing a filing from its office |
 
 **MarkMesh Trigger** needs Professional: it lives on webhooks and watches.
-Every call that succeeds counts as one request, a conflict check of up to five
+Every call that succeeds counts as one request, a conflict check of up to 50
 names too. **Return All** makes one call for every 100 records. Deliveries to
 your trigger are free. Details: [pricing](https://markmesh.com/pricing).
 
@@ -241,12 +241,12 @@ trigger, take them out and activate the workflow again.
 
 | Resource | Operations |
 |---|---|
-| **Search** | Search Registers (by mark text, across one or more offices), Check Names for Conflicts (up to five names in one call) |
+| **Search** | Search Registers (by mark text, across one or more offices), Check Names for Conflicts (up to 50 names in one call; more than five from the MarkMesh index alone) |
 | **Client** | Create, Get Many, Close, Delete (a closed client, for good) |
 | **Trademark** | Get, Get Many |
 | **Filing** | Get, Get Many, Get History (what happened at the office since it was filed), Import From Office, Refresh From Office |
 | **Watch** | Start (a filing of yours, or somebody else's mark by office and number), Get Many, Delete |
-| **Name Watch** | Start, Get New Marks, Get Many, Delete |
+| **Name Watch** | Start (a name, or an owner whose new marks you want to hear of), Preview, Get New Marks, Get Many, Delete |
 | **Webhook Endpoint** | Send Test Event, Get Many |
 
 Both searches look at EU, DE and US unless you name other **Offices**, by code
@@ -272,6 +272,12 @@ when there is none. A filing your workspace already has is refused.
 **Client → Delete** removes a client for good: its contact details and notes, its
 trademarks with their filings, history and watches. It takes a closed client
 only, so close it first. There is no undo.
+
+**Name Watch → Preview** says what a watch would bring before you start it. For names:
+`marks_a_year`, how many marks like each were filed in the last twelve months, and
+`too_many` where the name is too common to be watched without Nice classes. For an owner:
+the `spellings` the registers use, with the number of marks of each. Put those that are
+the company into **Spellings** when you start the watch.
 
 There is a daily limit on asking an office live. Past it, an import, a refresh
 and a watch by office and number are refused until midnight UTC, with a message
