@@ -67,7 +67,7 @@ export class MarkMesh implements INodeType {
 						name: 'Check Names for Conflicts',
 						value: 'conflicts',
 						description:
-							'Find existing marks that overlap up to five proposed names. Returns the marks, never a verdict.',
+							'Find existing marks that overlap up to 50 proposed names. Returns the marks, never a verdict.',
 						action: 'Check names for conflicts',
 					},
 					{
@@ -98,7 +98,7 @@ export class MarkMesh implements INodeType {
 				default: '',
 				placeholder: 'NORTHSTAR',
 				description:
-					'One proposed name per line, up to five. The whole list is one call and counts as one request.',
+					'One proposed name per line, up to 50. The whole list is one call and counts as one request. More than five are answered from the MarkMesh index alone, without asking an office live.',
 				displayOptions: { show: { resource: ['search'], operation: ['conflicts'] } },
 			},
 			{
@@ -616,13 +616,51 @@ export class MarkMesh implements INodeType {
 						action: 'Get new marks like a watched name',
 					},
 					{
+						name: 'Preview',
+						value: 'preview',
+						description:
+							'See how many marks like a name are filed in a year, or how the registers spell an owner, before you start a watch',
+						action: 'Preview a name watch',
+					},
+					{
 						name: 'Start',
 						value: 'create',
-						description: 'Hear when somebody files a new mark like a name',
+						description: 'Hear when somebody files a new mark like a name, or an owner files one',
 						action: 'Start a name watch',
 					},
 				],
 				default: 'getAll',
+			},
+			{
+				displayName: 'Watch',
+				name: 'watchKind',
+				type: 'options',
+				options: [
+					{
+						name: 'A Name',
+						value: 'name',
+						description: 'New marks like it, whoever files them',
+					},
+					{
+						name: 'An Owner',
+						value: 'owner',
+						description: 'New marks this company files, whatever they are called',
+					},
+				],
+				default: 'name',
+				displayOptions: { show: { resource: ['nameWatch'], operation: ['create', 'preview'] } },
+			},
+			{
+				displayName: 'Names',
+				name: 'previewNames',
+				type: 'string',
+				typeOptions: { rows: 3 },
+				required: true,
+				default: '',
+				placeholder: 'NORTHSTAR',
+				description:
+					"One name, or one owner's name, per line, up to ten. Needs the Professional plan.",
+				displayOptions: { show: { resource: ['nameWatch'], operation: ['preview'] } },
 			},
 			{
 				displayName: 'Name',
@@ -632,8 +670,21 @@ export class MarkMesh implements INodeType {
 				default: '',
 				placeholder: 'NORDLICHT',
 				description:
-					'The name to watch, filed or not. Marks filed before the watch begins are not reported. Needs the Professional plan.',
+					"The name to watch, filed or not, or the owner's. Marks filed before the watch begins are not reported. Needs the Professional plan.",
 				displayOptions: { show: { resource: ['nameWatch'], operation: ['create'] } },
+			},
+			{
+				displayName: 'Spellings',
+				name: 'ownerNames',
+				type: 'string',
+				typeOptions: { rows: 3 },
+				default: '',
+				placeholder: 'Northstar Roasters Inc.',
+				description:
+					'One per line: the ways the registers write this owner. Only these count. Use Preview to find them. Leave empty for the name alone.',
+				displayOptions: {
+					show: { resource: ['nameWatch'], operation: ['create'], watchKind: ['owner'] },
+				},
 			},
 			{
 				displayName: 'Nice Classes',
@@ -643,7 +694,7 @@ export class MarkMesh implements INodeType {
 				placeholder: '9,42',
 				description:
 					'Comma-separated, 1 to 45. Leave empty for all. Naming classes keeps a common word quiet.',
-				displayOptions: { show: { resource: ['nameWatch'], operation: ['create'] } },
+				displayOptions: { show: { resource: ['nameWatch'], operation: ['create', 'preview'] } },
 			},
 			{
 				displayName: 'Offices',
@@ -653,7 +704,7 @@ export class MarkMesh implements INodeType {
 				placeholder: 'EU,DE',
 				description:
 					'Comma-separated codes. Leave empty for every register MarkMesh holds. The answer says in "registers" where new marks can be seen yet.',
-				displayOptions: { show: { resource: ['nameWatch'], operation: ['create'] } },
+				displayOptions: { show: { resource: ['nameWatch'], operation: ['create', 'preview'] } },
 			},
 			{
 				displayName: 'Name Watch ID',
@@ -985,8 +1036,13 @@ async function run(
 			const classes = list(this.getNodeParameter('niceClasses', i, '') as string);
 			const offices = list(this.getNodeParameter('watchOffices', i, '') as string);
 
+			const ownerNames = lines(this.getNodeParameter('ownerNames', i, '') as string);
+			const isOwner = this.getNodeParameter('watchKind', i, 'name') === 'owner';
+
 			const attributes: IDataObject = {
 				name: this.getNodeParameter('watchedName', i) as string,
+				...(isOwner ? { kind: 'owner' } : {}),
+				...(isOwner && ownerNames.length > 0 ? { owner_names: ownerNames } : {}),
 				...(classes.length > 0 ? { nice_classes: classes.map(Number) } : {}),
 				...(offices.length > 0 ? { offices } : {}),
 			};
@@ -996,6 +1052,23 @@ async function run(
 			});
 
 			return flattenResponse(response);
+		}
+
+		// One item per name, so a workflow can branch on each of them.
+		if (operation === 'preview') {
+			const classes = list(this.getNodeParameter('niceClasses', i, '') as string);
+			const offices = list(this.getNodeParameter('watchOffices', i, '') as string);
+
+			const response = await markMeshApiRequest.call(this, 'POST', '/name-watches/preview', {
+				data: {
+					kind: this.getNodeParameter('watchKind', i, 'name') as string,
+					names: lines(this.getNodeParameter('previewNames', i) as string),
+					...(classes.length > 0 ? { nice_classes: classes.map(Number) } : {}),
+					...(offices.length > 0 ? { offices } : {}),
+				},
+			});
+
+			return (response.previews as IDataObject[]) ?? [];
 		}
 
 		if (operation === 'delete') {
@@ -1050,10 +1123,7 @@ async function run(
  * found only where the offices answered.
  */
 async function checkNames(this: IExecuteFunctions, i: number): Promise<IDataObject[]> {
-	const names = (this.getNodeParameter('names', i) as string)
-		.split('\n')
-		.map((name) => name.trim())
-		.filter((name) => name !== '');
+	const names = lines(this.getNodeParameter('names', i) as string);
 	const offices = list(this.getNodeParameter('offices', i, '') as string);
 	const options = this.getNodeParameter('conflictOptions', i, {}) as IDataObject;
 	const classes = list((options.niceClasses as string) ?? '');
@@ -1101,6 +1171,14 @@ function importBody(this: IExecuteFunctions, i: number): IDataObject {
 		default:
 			return { ...named, without_client: true };
 	}
+}
+
+/** One entry per line, without the empty ones. */
+function lines(value: string): string[] {
+	return value
+		.split('\n')
+		.map((line) => line.trim())
+		.filter((line) => line !== '');
 }
 
 /** "9, 42" as ["9", "42"]. */
