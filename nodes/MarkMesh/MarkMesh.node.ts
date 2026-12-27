@@ -153,7 +153,7 @@ export class MarkMesh implements INodeType {
 						type: 'boolean',
 						default: true,
 						description:
-							'Whether to also find marks that sound like the query but are spelt otherwise (names in Latin script)',
+							'Whether to also find marks that sound like the query but are spelt otherwise (names in Latin, Cyrillic and Greek script)',
 					},
 				],
 			},
@@ -180,7 +180,7 @@ export class MarkMesh implements INodeType {
 						type: 'boolean',
 						default: true,
 						description:
-							'Whether to also find marks that sound like the names but are spelt otherwise (names in Latin script)',
+							'Whether to also find marks that sound like the names but are spelt otherwise (names in Latin, Cyrillic and Greek script)',
 					},
 				],
 			},
