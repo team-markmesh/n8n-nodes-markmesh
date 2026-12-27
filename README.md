@@ -1,19 +1,10 @@
-<div align="center">
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="nodes/MarkMesh/markmesh.dark.svg">
-  <img src="nodes/MarkMesh/markmesh.svg" alt="MarkMesh" width="72" height="72">
-</picture>
-
 # n8n-nodes-markmesh
 
 Trademark search, conflict checks, monitoring and portfolio data for [n8n](https://n8n.io), powered by [MarkMesh](https://markmesh.com).
 
 [![n8n community node](https://img.shields.io/badge/n8n-community%20node-EA4B71?logo=n8n&logoColor=white)](https://docs.n8n.io/integrations/community-nodes/)
 [![npm version](https://img.shields.io/npm/v/n8n-nodes-markmesh?logo=npm&color=CB3837)](https://www.npmjs.com/package/n8n-nodes-markmesh)
-[![license](https://img.shields.io/npm/l/n8n-nodes-markmesh)](LICENSE.md)
-
-</div>
+[![license](https://img.shields.io/npm/l/n8n-nodes-markmesh)](https://github.com/team-markmesh/n8n-nodes-markmesh/blob/main/LICENSE.md)
 
 ## Install
 
@@ -358,7 +349,7 @@ Pull requests are welcome.
 
 ## License
 
-[MIT](LICENSE.md). © MarkMesh Ltd.
+[MIT](https://github.com/team-markmesh/n8n-nodes-markmesh/blob/main/LICENSE.md). © MarkMesh Ltd.
 
 n8n is a trademark of n8n GmbH. This is a community node, not published or
 endorsed by n8n.
